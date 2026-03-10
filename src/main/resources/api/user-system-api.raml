@@ -1,0 +1,80 @@
+#%RAML 1.0
+title: User System API
+version: v1
+baseUri: /api/v1
+mediaType: application/json
+
+uses:
+  userTypes: datatypes.raml
+  traitsLib: traits.raml
+  apiSecurity: security.raml
+
+securedBy: [ apiSecurity.clientEnforcement ]
+
+/health:
+  get:
+    description: Liveness health check.
+    queryParameters:
+      mode:
+        required: false
+        description: Use `verbose` for extended details.
+    responses:
+      200:
+        body:
+          application/json:
+            example:
+              { "timestamp": "2026-01-01T00:00:00Z", "status": "Running", "details": { "appName": "user-system-api" } }
+/health/ready:
+  get:
+    description: Readiness check (includes Salesforce connectivity).
+    is: [ traitsLib.Error503 ]
+    responses:
+      200:
+        body:
+          application/json:
+            example:
+              { "status": "Ready", "salesforce": "connected" }
+
+/users:
+  get:
+    description: List users with optional pagination.
+    queryParameters:
+      limit:
+        required: false
+        type: integer
+        default: 50
+      offset:
+        required: false
+        type: integer
+        default: 0
+    responses:
+      200:
+        body:
+          application/json:
+            type: userTypes.UserList
+  post:
+    description: Upsert user (create or update by email). Uses Salesforce upsert with email as external ID.
+    is: [ traitsLib.Error400, traitsLib.Error409 ]
+    body:
+      application/json:
+        type: userTypes.UserUpsert
+    responses:
+      200:
+        body:
+          application/json:
+            type: userTypes.User
+        description: User updated (existing record matched by email)
+      201:
+        body:
+          application/json:
+            type: userTypes.User
+        description: User created (no matching record found)
+  /{userId}:
+    get:
+      description: Get user by ID.
+      is: [ traitsLib.Error404 ]
+      responses:
+        200:
+          body:
+            application/json:
+              type: userTypes.User

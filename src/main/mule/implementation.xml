@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+		http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+	<flow name="impl-get-health" doc:name="impl-get-health">
+		<flow-ref name="log-flow-start" doc:name="log-flow-start" />
+		<ee:transform doc:name="Set varVerboseFlag">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable resource="dwl/healthcheck-getVerboseFlag.dwl" variableName="varVerboseFlag" />
+			</ee:variables>
+		</ee:transform>
+		<choice doc:name="mode?">
+			<when expression="#[vars.varVerboseFlag]">
+				<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+				<ee:transform doc:name="Verbose response payload">
+					<ee:message><ee:set-payload resource="dwl/healthcheck-setVerboseResponse.dwl" /></ee:message>
+				</ee:transform>
+			</when>
+			<otherwise>
+				<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+				<ee:transform doc:name="Default response payload">
+					<ee:message><ee:set-payload resource="dwl/healthcheck-setBasicResponse.dwl" /></ee:message>
+				</ee:transform>
+			</otherwise>
+		</choice>
+	</flow>
+
+	<flow name="impl-get-health-ready" doc:name="impl-get-health-ready">
+		<flow-ref name="log-flow-start" doc:name="log-flow-start" />
+		<ee:transform doc:name="Set health query">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable variableName="salesforceQuery"><![CDATA["SELECT Id FROM " ++ p('salesforce.objectName') ++ " LIMIT 1"]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref name="salesforce-query" doc:name="salesforce-query" />
+		<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+		<ee:transform doc:name="Ready 200">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{ status: "Ready", salesforce: "connected" }]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<error-handler>
+			<on-error-continue enableNotifications="true" logException="true">
+				<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+				<ee:transform doc:name="Error response (503)">
+					<ee:message><ee:set-payload resource="dwl/error-response.dwl" /></ee:message>
+					<ee:variables>
+						<ee:set-variable variableName="errorMessage">"Salesforce unavailable"</ee:set-variable>
+						<ee:set-variable variableName="errorCode">"SALESFORCE_CONNECTIVITY"</ee:set-variable>
+						<ee:set-variable variableName="httpStatus">503</ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+			</on-error-continue>
+		</error-handler>
+	</flow>
+
+	<flow name="impl-get-users" doc:name="impl-get-users">
+		<flow-ref name="log-flow-start" doc:name="log-flow-start" />
+		<ee:transform doc:name="Set query params and SOQL">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable variableName="limit"><![CDATA[%dw 2.0
+output application/java
+---
+min([200, max([1, (attributes.queryParams.limit default 50) as Number])])]]></ee:set-variable>
+				<ee:set-variable variableName="offset"><![CDATA[%dw 2.0
+output application/java
+---
+max([0, (attributes.queryParams.offset default 0) as Number])]]></ee:set-variable>
+				<ee:set-variable variableName="salesforceQuery"><![CDATA["select Name,Email__c,Mobile_Number__c FROM " ++ p('salesforce.objectName') ++ " ORDER BY Name LIMIT " ++ (min([200, max([1, (attributes.queryParams.limit default 50) as Number])]) as String) ++ " OFFSET " ++ (max([0, (attributes.queryParams.offset default 0) as Number]) as String)]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref name="salesforce-query" doc:name="salesforce-query" />
+		<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+		<ee:transform doc:name="To UserList JSON">
+			<ee:message><ee:set-payload resource="dwl/user-list-to-json.dwl" /></ee:message>
+		</ee:transform>
+	</flow>
+
+	<flow name="impl-get-user-by-id" doc:name="impl-get-user-by-id">
+		<flow-ref name="log-flow-start" doc:name="log-flow-start" />
+		<ee:transform doc:name="Set salesforceQuery">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable variableName="salesforceQuery"><![CDATA["SELECT Name, Mobile_Number__c, Email__c FROM " ++ p('salesforce.objectName') ++ " WHERE Email__c = '" ++ attributes.uriParams.userId ++ "'"]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref name="salesforce-query" doc:name="salesforce-query" />
+		<choice doc:name="Found?">
+			<when expression="#[payload == null or sizeOf(payload) == 0]">
+				<set-variable value="User not found" variableName="errorMessage" doc:name="Set error message" />
+				<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+				<flow-ref name="not-found" doc:name="not-found" />
+			</when>
+			<otherwise>
+				<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+				<ee:transform doc:name="To User JSON">
+					<ee:message><ee:set-payload resource="dwl/user-to-json.dwl" /></ee:message>
+				</ee:transform>
+			</otherwise>
+		</choice>
+	</flow>
+
+	<flow name="impl-post-users" doc:name="impl-post-users">
+		<flow-ref name="log-flow-start" doc:name="log-flow-start" />
+		<ee:transform doc:name="Store request payload" doc:id="391da2e1-eef8-4375-a02f-5da5b6592f9b" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-payload>
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="upsertRequest" ><![CDATA[%dw 2.0
+output application/java
+---
+payload]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<choice doc:name="Validate request">
+			<when expression="#[vars.upsertRequest == null or vars.upsertRequest.Name == null or vars.upsertRequest.email == null]">
+				<ee:transform doc:name="Set error vars (bad-request)">
+					<ee:message />
+					<ee:variables>
+						<ee:set-variable variableName="errorMessage">"Missing required fields: Name, email"</ee:set-variable>
+						<ee:set-variable variableName="errorCode">"VALIDATION"</ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+				<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+				<flow-ref name="bad-request" doc:name="bad-request" />
+			</when>
+			<otherwise>
+				<ee:transform doc:name="Check if record exists (pre-query)">
+					<ee:message />
+					<ee:variables>
+						<ee:set-variable variableName="salesforceQuery"><![CDATA["SELECT Email__c FROM " ++ p('salesforce.objectName') ++ " WHERE " ++ p('salesforce.externalIdField') ++ " = '" ++ (vars.upsertRequest.email replace "'" with "''") ++ "' LIMIT 1"]]></ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+				<flow-ref name="salesforce-query" doc:name="salesforce-query" />
+				<ee:transform doc:name="Set wasCreated flag">
+					<ee:message />
+					<ee:variables>
+						<ee:set-variable variableName="wasCreated"><![CDATA[#[payload == null or sizeOf(payload) == 0]]]></ee:set-variable>
+					</ee:variables>
+				</ee:transform>
+				<ee:transform doc:name="Map to Salesforce upsert payload">
+					<ee:message>
+						<ee:set-payload resource="dwl/user-upsert-to-salesforce.dwl" />
+					</ee:message>
+				</ee:transform>
+				<flow-ref name="salesforce-upsert" doc:name="salesforce-upsert" />
+				<choice doc:name="Upsert success?">
+					<when expression="#[payload.successful != true]">
+						<ee:transform doc:name="Set error vars">
+							<ee:message />
+							<ee:variables>
+								<ee:set-variable variableName="errorMessage"><![CDATA[#[payload[0].errors[0].message default "Upsert failed"]]]></ee:set-variable>
+								<ee:set-variable variableName="errorCode">"SALESFORCE_ERROR"</ee:set-variable>
+							</ee:variables>
+						</ee:transform>
+						<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+						<flow-ref name="conflict" doc:name="conflict" />
+					</when>
+					<otherwise>
+						<ee:transform doc:name="Query upserted user">
+							<ee:message />
+							<ee:variables>
+								<ee:set-variable variableName="salesforceQuery"><![CDATA["SELECT Name, Mobile_Number__c, Email__c FROM " ++ p('salesforce.objectName') ++ " WHERE Email__c = '" ++ (vars.upsertRequest.email default '') ++ "'"]]></ee:set-variable>
+							</ee:variables>
+						</ee:transform>
+						<flow-ref name="salesforce-query" doc:name="salesforce-query" />
+						<ee:transform doc:name="To User JSON">
+							<ee:message><ee:set-payload resource="dwl/user-to-json.dwl" /></ee:message>
+						</ee:transform>
+						<choice doc:name="Created or updated?">
+							<when expression="#[vars.wasCreated]">
+								<ee:transform doc:name="Set 201">
+									<ee:message />
+									<ee:variables>
+										<ee:set-variable variableName="httpStatus">201</ee:set-variable>
+									</ee:variables>
+								</ee:transform>
+							</when>
+							<otherwise>
+								<ee:transform doc:name="Set 200">
+									<ee:message />
+									<ee:variables>
+										<ee:set-variable variableName="httpStatus">200</ee:set-variable>
+									</ee:variables>
+								</ee:transform>
+							</otherwise>
+						</choice>
+						<flow-ref name="log-flow-end" doc:name="log-flow-end" />
+					</otherwise>
+				</choice>
+			</otherwise>
+		</choice>
+	</flow>
+</mule>

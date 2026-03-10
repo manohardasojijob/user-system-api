@@ -1,0 +1,12 @@
+api:
+  id: "user-system-api"
+  name: "${project.name}"
+  version: "${api.version}"
+  path: api/v1/*
+
+http:
+  private:
+    port: "8092"
+
+salesforce:
+  username: "your-salesforce-username@example.com"

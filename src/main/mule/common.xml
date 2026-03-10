@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+		http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+		http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd">
+
+	<sub-flow name="log-flow-start" doc:name="log-flow-start">
+		<ee:transform doc:name="Build log payload (start)">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable resource="dwl/log-start-of-flow.dwl" variableName="startLog" />
+			</ee:variables>
+		</ee:transform>
+		<logger level="INFO" doc:name="Log flow start" message="#[write(vars.startLog, 'application/json')]" category="FlowStart" />
+	</sub-flow>
+
+	<sub-flow name="log-flow-end" doc:name="log-flow-end">
+		<ee:transform doc:name="Build log payload (end)">
+			<ee:message />
+			<ee:variables>
+				<ee:set-variable resource="dwl/log-end-of-flow.dwl" variableName="endLog" />
+			</ee:variables>
+		</ee:transform>
+		<logger level="INFO" doc:name="Log flow end" message="#[write(vars.endLog, 'application/json')]" category="FlowEnd" />
+	</sub-flow>
+
+	<sub-flow name="not-found" doc:name="not-found">
+		<ee:transform doc:name="Error response (404)">
+			<ee:message><ee:set-payload resource="dwl/error-response.dwl" /></ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="httpStatus">404</ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+	</sub-flow>
+
+	<sub-flow name="bad-request" doc:name="bad-request">
+		<ee:transform doc:name="Error response (400)">
+			<ee:message><ee:set-payload resource="dwl/error-response.dwl" /></ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="httpStatus">400</ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+	</sub-flow>
+
+	<sub-flow name="conflict" doc:name="conflict">
+		<ee:transform doc:name="Error response (409)">
+			<ee:message><ee:set-payload resource="dwl/error-response.dwl" /></ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="httpStatus">409</ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+	</sub-flow>
+
+	<sub-flow name="salesforce-query" doc:name="salesforce-query">
+		<salesforce:query config-ref="Salesforce_Config" doc:name="Query Salesforce">
+			<salesforce:salesforce-query><![CDATA[#[vars.salesforceQuery]]]></salesforce:salesforce-query>
+		</salesforce:query>
+	</sub-flow>
+
+	<sub-flow name="salesforce-upsert" doc:name="salesforce-upsert">
+		<salesforce:upsert
+			config-ref="Salesforce_Config"
+			doc:name="Upsert to Salesforce"
+			objectType="${salesforce.objectName}"
+			externalIdFieldName="${salesforce.externalIdField}" />
+	</sub-flow>
+</mule>

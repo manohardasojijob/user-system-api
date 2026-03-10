@@ -1,0 +1,22 @@
+# Common base properties - environment independent
+current.app:
+  name: "${project.artifactId}"
+  version: "${project.version}"
+
+project:
+  artifactId: "${project.artifactId}"
+  version: "${project.version}"
+
+raml:
+  api:
+    location: "api/user-system-api.raml"
+
+health.verbose.client.id: ""
+
+# Salesforce object configuration
+# Use User__c for custom object with Name, Mobile__c, Email__c (Email__c as External ID)
+salesforce:
+  objectName: "Parking_Customer__c"
+  externalIdField: "Email__c"
+  username: "manohardasojijob.f7edc5e015e7@agentforce.com"
+  authorizationUrl: "https://test.salesforce.com/services/Soap/u/58.0"

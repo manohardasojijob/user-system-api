@@ -1,0 +1,13 @@
+api:
+  id: "user-system-api"
+  name: "${project.name}"
+  version: "${api.version}"
+  path: api/v1/*
+
+http:
+  private:
+    port: "8092"
+
+# Salesforce - override in CloudHub/Anypoint per environment
+# password and securityToken should be in secure properties
+

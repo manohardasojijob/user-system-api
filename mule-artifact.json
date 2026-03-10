@@ -1,0 +1,10 @@
+{
+    "minMuleVersion": "4.4.0",
+    "javaSpecificationVersions": ["17"],
+    "secureProperties": [
+        "anypoint.platform.client_secret",
+        "mule.vault.key",
+        "salesforce.password",
+        "salesforce.securityToken"
+    ]
+}

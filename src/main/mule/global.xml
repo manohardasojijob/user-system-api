@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:azure-key-vault-properties-provider="http://www.mulesoft.org/schema/mule/azure-key-vault-properties-provider"
+	xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce"
+	xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+		http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd
+		http://www.mulesoft.org/schema/mule/azure-key-vault-properties-provider http://www.mulesoft.org/schema/mule/azure-key-vault-properties-provider/current/mule-azure-key-vault-properties-provider.xsd
+		http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+		http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd
+		http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd">
+
+	<configuration-properties file="properties/${mule.env}.yaml" doc:name="Environment properties" />
+	<configuration-properties file="properties/common-config.yaml" doc:name="Common properties" />
+
+	<secure-properties:config name="secure-env-properties"
+		file="properties/${mule.env}.yaml"
+		key="${mule.vault.key}">
+		<secure-properties:encrypt algorithm="Blowfish" />
+	</secure-properties:config>
+
+	<import file="global-error-handler.xml" doc:name="Import global-error-handler" />
+	<configuration doc:name="Configuration" defaultErrorHandler-ref="global-error-handler" />
+	<azure-key-vault-properties-provider:config name="Azure_Key_Vault_Properties_Provider_Config" doc:name="Azure Key Vault Properties Provider Config" doc:id="7fc12266-08f4-4027-b97c-77d1d0241b80" />
+
+	<http:listener-config name="user-system-api-httpListenerConfig" doc:name="HTTP Listener Config">
+		<http:listener-connection host="0.0.0.0" port="${http.private.port}" />
+	</http:listener-config>
+
+	<salesforce:sfdc-config name="Salesforce_Config" doc:name="Salesforce Config">
+		<salesforce:basic-connection
+			username="${azure-key-vault-properties-provider::secret::mule-salesforce-user}"
+			password="${azure-key-vault-properties-provider::secret::mule-salesforce-password}"
+			securityToken="${azure-key-vault-properties-provider::secret::mule-salesforce-securitytoken}"/>
+	</salesforce:sfdc-config>
+
+	<apikit:config name="user-system-api-config" api="user-system-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+</mule>
