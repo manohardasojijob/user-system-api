@@ -8,3 +8,5 @@ http:
   private:
     port: "8092"
 
+salesforce:
+  username: "your-salesforce-username@example.com"
