@@ -8,6 +8,3 @@ http:
   private:
     port: "8092"
 
-# Salesforce - override in CloudHub/Anypoint per environment
-# password and securityToken should be in secure properties
-

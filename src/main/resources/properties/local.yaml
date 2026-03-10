@@ -8,6 +8,3 @@ http:
   private:
     port: "8092"
 
-# For local Salesforce testing: copy salesforce.* from dev.yaml, or run with mule.env=dev
-salesforce:
-  username: "your-salesforce-username@example.com"
